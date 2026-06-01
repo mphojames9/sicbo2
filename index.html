@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lightning Dice Simulator</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --grid-bg: #1a1a1a;
+            --border-gold: #c5a059;
+            --text-light: #ffffff;
+            --highlight: #f2c94c;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-light);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        /* Top Info Bar */
+        .header-info {
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            background: #000;
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        .header-info span {
+            color: var(--highlight);
+            font-weight: bold;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            background: #111;
+            padding: 5px 15px;
+            font-size: 12px;
+            color: #aaa;
+            text-align: right;
+            border-bottom: 1px solid var(--border-gold);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .stats-bar span {
+            color: var(--highlight);
+            font-weight: bold;
+        }
+
+        /* Dice Display */
+        .dice-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            padding: 15px;
+            background: radial-gradient(circle, #333 0%, #000 100%);
+            border-bottom: 1px solid #333;
+        }
+
+        .die {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #fff, #e0e0e0);
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 28px;
+            color: #000;
+            font-weight: bold;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3), 0 4px 8px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+
+        .rolling {
+            animation: rollAnim 0.15s infinite;
+        }
+
+        @keyframes rollAnim {
+            0% { transform: rotate(0deg) scale(1) translateY(0); }
+            33% { transform: rotate(15deg) scale(1.1) translateY(-5px); }
+            66% { transform: rotate(-15deg) scale(0.9) translateY(5px); }
+            100% { transform: rotate(0deg) scale(1) translateY(0); }
+        }
+
+        /* Betting Grid */
+        .betting-board {
+            flex: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            justify-content: center;
+            overflow-y: auto;
+        }
+
+        .row-special, .row-numbers {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+        }
+
+        .bet-btn {
+            background: var(--grid-bg);
+            border: 1px solid #444;
+            border-radius: 8px;
+            color: var(--text-light);
+            padding: 10px 5px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .bet-btn:active { background: #333; }
+        .bet-btn.active-bet { border-color: var(--border-gold); background: #2a2515; }
+
+        .bet-btn .title { font-size: 16px; font-weight: bold; }
+        .bet-btn .multiplier { font-size: 11px; color: var(--highlight); margin-top: 4px; }
+
+        .bet-amount {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #e74c3c;
+            color: white;
+            font-size: 11px;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            display: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            font-weight: bold;
+        }
+
+        /* Bottom Controls */
+        .controls {
+            padding: 15px 10px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: #000;
+            border-top: 1px solid var(--border-gold);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .control-btn {
+            background: #222;
+            border: 1px solid #555;
+            color: white;
+            padding: 12px 15px;
+            border-radius: 25px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            flex: 1;
+            text-align: center;
+        }
+
+        .control-btn.active { border-color: var(--highlight); color: var(--highlight); background: #2a2515;}
+        
+        .btn-roll {
+            background: linear-gradient(180deg, #2ecc71, #27ae60);
+            color: white;
+            border: none;
+            font-size: 16px;
+            padding: 12px 20px;
+            flex: 2;
+        }
+        
+        .btn-roll:active { background: #27ae60; }
+        .btn-roll:disabled { background: #555; color: #888; cursor: not-allowed; }
+
+        .chip-selector {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="%23c5a059" stroke-width="8"/></svg>') center/cover;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+            background-color: #333;
+        }
+
+        /* Result Overlay & Confetti */
+        #result-overlay {
+            position: fixed;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5);
+            font-size: 32px;
+            font-weight: bold;
+            text-align: center;
+            z-index: 10000;
+            opacity: 0;
+            pointer-events: none;
+            text-shadow: 0px 4px 10px rgba(0,0,0,0.8);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            background: rgba(0,0,0,0.7);
+            padding: 20px 40px;
+            border-radius: 15px;
+            border: 2px solid;
+            width: 80%;
+        }
+
+        #result-overlay.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .win-text { color: #2ecc71; border-color: #2ecc71; }
+        .lose-text { color: #e74c3c; border-color: #e74c3c; }
+
+        .confetti {
+            position: fixed;
+            top: -10px;
+            width: 10px;
+            height: 10px;
+            z-index: 9999;
+            animation: fall linear forwards;
+            pointer-events: none;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(110vh) rotate(720deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-info">
+        <div>Bet: <span id="total-bet">R0</span></div>
+        <div>Balance: <span id="balance">R10000</span></div>
+    </div>
+    <div class="stats-bar">
+        <div>Total Rolls: <span id="stat-rolls">0</span></div>
+        <div>Double Rate (Last 1000): <span id="stat-double">0.0%</span></div>
+    </div>
+
+    <!-- Dice Simulator -->
+    <div class="dice-container">
+        <div class="die" id="die1">?</div>
+        <div class="die" id="die2">?</div>
+        <div class="die" id="die3">?</div>
+    </div>
+
+    <div class="betting-board">
+        <!-- Special Bets -->
+        <div class="row-special">
+            <div class="bet-btn" data-bet="low">
+                <div class="title">LOW<br>3-9</div>
+                <div class="multiplier">2x</div>
+                <div class="bet-amount" id="badge-low">0</div>
+            </div>
+            <div class="bet-btn" data-bet="double">
+                <div class="title">ANY<br>DOUBLE</div>
+                <div class="multiplier">2x</div>
+                <div class="bet-amount" id="badge-double">0</div>
+            </div>
+            <div class="bet-btn" data-bet="triple">
+                <div class="title">ANY<br>TRIPLE</div>
+                <div class="multiplier">25x</div>
+                <div class="bet-amount" id="badge-triple">0</div>
+            </div>
+            <div class="bet-btn" data-bet="high">
+                <div class="title">HIGH<br>12-18</div>
+                <div class="multiplier">2x</div>
+                <div class="bet-amount" id="badge-high">0</div>
+            </div>
+        </div>
+
+        <!-- Number Grid -->
+        <div class="row-numbers" id="number-grid">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="control-btn" id="btn-undo">CLEAR</button>
+        <div class="chip-selector" id="current-chip">2</div>
+        <button class="control-btn" id="btn-auto-rebet">AUTO: OFF</button>
+        <button class="control-btn btn-roll" id="btn-roll">ROLL DICE</button>
+    </div>
+
+    <!-- Result Pop-up -->
+    <div id="result-overlay"></div>
+
+    <script>
+        // Game State
+        let balance = 10000;
+        let totalBet = 0;
+        let currentChip = 2; 
+        let currentBets = {}; 
+        let savedBets = {}; 
+        let isAutoRebetActive = false;
+
+        // Stats tracking
+        let rollHistory = []; // stores true if double, false if not
+        const MAX_HISTORY = 1000;
+
+        // Payout Multipliers (Numeric for math calculations)
+        const paytable = {
+            3: 150, 4: 50, 5: 25, 6: 15, 7: 10, 8: 7, 9: 6, 10: 5,
+            11: 5, 12: 6, 13: 7, 14: 10, 15: 15, 16: 25, 17: 50, 18: 150,
+            low: 2, high: 2, double: 2, triple: 25
+        };
+
+        // DOM Elements
+        const numberGrid = document.getElementById('number-grid');
+        const totalBetEl = document.getElementById('total-bet');
+        const balanceEl = document.getElementById('balance');
+        const statRollsEl = document.getElementById('stat-rolls');
+        const statDoubleEl = document.getElementById('stat-double');
+        const btnAutoRebet = document.getElementById('btn-auto-rebet');
+        const btnRoll = document.getElementById('btn-roll');
+        const resultOverlay = document.getElementById('result-overlay');
+        const diceElements = [document.getElementById('die1'), document.getElementById('die2'), document.getElementById('die3')];
+
+        // Initialize Grid
+        function initGrid() {
+            for (let i = 3; i <= 18; i++) {
+                const btn = document.createElement('div');
+                btn.className = 'bet-btn';
+                btn.dataset.bet = `num_${i}`;
+                btn.innerHTML = `
+                    <div class="title">${i}</div>
+                    <div class="multiplier">${paytable[i]}x</div>
+                    <div class="bet-amount" id="badge-num_${i}">0</div>
+                `;
+                btn.addEventListener('click', () => placeBet(`num_${i}`));
+                numberGrid.appendChild(btn);
+            }
+
+            document.querySelectorAll('.row-special .bet-btn').forEach(btn => {
+                btn.addEventListener('click', () => placeBet(btn.dataset.bet));
+            });
+        }
+
+        function placeBet(betId, amount = currentChip) {
+            if (balance < amount) {
+                alert("Insufficient Balance!");
+                return;
+            }
+
+            balance -= amount;
+            totalBet += amount;
+            
+            if (!currentBets[betId]) currentBets[betId] = 0;
+            currentBets[betId] += amount;
+
+            updateUI();
+        }
+
+        function updateUI() {
+            balanceEl.innerText = `R${balance}`;
+            totalBetEl.innerText = `R${totalBet}`;
+
+            document.querySelectorAll('.bet-btn').forEach(btn => btn.classList.remove('active-bet'));
+            document.querySelectorAll('.bet-amount').forEach(badge => badge.style.display = 'none');
+
+            for (const [betId, amount] of Object.entries(currentBets)) {
+                if (amount > 0) {
+                    const btn = document.querySelector(`.bet-btn[data-bet="${betId}"]`);
+                    const badge = document.getElementById(`badge-${betId}`);
+                    if (btn) btn.classList.add('active-bet');
+                    if (badge) {
+                        badge.innerText = amount;
+                        badge.style.display = 'flex';
+                    }
+                }
+            }
+        }
+
+        // Clear Bets
+        document.getElementById('btn-undo').addEventListener('click', () => {
+            for (const [betId, amount] of Object.entries(currentBets)) {
+                balance += amount;
+            }
+            totalBet = 0;
+            currentBets = {};
+            updateUI();
+        });
+
+        // Auto Rebet Toggle
+        btnAutoRebet.addEventListener('click', () => {
+            isAutoRebetActive = !isAutoRebetActive;
+            if (isAutoRebetActive) {
+                btnAutoRebet.innerText = "AUTO: ON";
+                btnAutoRebet.classList.add('active');
+            } else {
+                btnAutoRebet.innerText = "AUTO: OFF";
+                btnAutoRebet.classList.remove('active');
+            }
+        });
+
+        // Roll Function
+        function performRoll() {
+            if (totalBet === 0) {
+                alert("Please place a bet first!");
+                return;
+            }
+
+            // Disable controls during roll
+            btnRoll.disabled = true;
+            document.querySelectorAll('.control-btn').forEach(b => b.style.pointerEvents = 'none');
+            
+            // Add rolling animation
+            diceElements.forEach(d => d.classList.add('rolling'));
+
+            // Store bets for this round (and for auto-rebet)
+            savedBets = {...currentBets};
+
+            setTimeout(() => {
+                // Stop animation
+                diceElements.forEach(d => d.classList.remove('rolling'));
+                
+                // Generate numbers
+                let d1 = Math.floor(Math.random() * 6) + 1;
+                let d2 = Math.floor(Math.random() * 6) + 1;
+                let d3 = Math.floor(Math.random() * 6) + 1;
+                
+                diceElements[0].innerText = d1;
+                diceElements[1].innerText = d2;
+                diceElements[2].innerText = d3;
+
+                evaluateWin(d1, d2, d3);
+            }, 1500); // 1.5 seconds rolling simulation
+        }
+
+        // Attach click listener to button
+        btnRoll.addEventListener('click', performRoll);
+
+        function updateStats(isDouble) {
+            // Add current result to history
+            rollHistory.push(isDouble);
+            
+            // Keep window limited to the last 1000 rounds
+            if (rollHistory.length > MAX_HISTORY) {
+                rollHistory.shift(); 
+            }
+
+            // Calculate percentage
+            const doubleCount = rollHistory.filter(result => result === true).length;
+            const percentage = ((doubleCount / rollHistory.length) * 100).toFixed(1);
+
+            // Update DOM
+            statRollsEl.innerText = rollHistory.length;
+            statDoubleEl.innerText = `${percentage}%`;
+        }
+
+        function evaluateWin(d1, d2, d3) {
+            let sum = d1 + d2 + d3;
+            let isDouble = (d1 === d2 || d2 === d3 || d1 === d3);
+            let isTriple = (d1 === d2 && d2 === d3);
+            let isLow = sum >= 3 && sum <= 9;
+            let isHigh = sum >= 12 && sum <= 18;
+
+            let totalWon = 0;
+
+            // Update stats logic
+            updateStats(isDouble);
+
+            // Check exact number bet
+            if (currentBets[`num_${sum}`]) totalWon += currentBets[`num_${sum}`] * paytable[sum];
+            
+            // Check specials
+            if (currentBets['low'] && isLow) totalWon += currentBets['low'] * paytable.low;
+            if (currentBets['high'] && isHigh) totalWon += currentBets['high'] * paytable.high;
+            if (currentBets['double'] && isDouble) totalWon += currentBets['double'] * paytable.double;
+            if (currentBets['triple'] && isTriple) totalWon += currentBets['triple'] * paytable.triple;
+
+            showResult(totalWon, totalBet);
+
+            // Add winnings to balance
+            balance += totalWon;
+
+            // Reset Board or Auto Rebet Loop
+            setTimeout(() => {
+                currentBets = {};
+                totalBet = 0;
+                let autoCanContinue = false;
+                
+                if (isAutoRebetActive) {
+                    let hasBalanceForAuto = true;
+                    // Attempt to re-place the saved bets
+                    for (const [betId, amount] of Object.entries(savedBets)) {
+                        if (balance >= amount) {
+                            placeBet(betId, amount);
+                        } else {
+                            alert("Auto Rebet stopped: Insufficient balance.");
+                            isAutoRebetActive = false;
+                            btnAutoRebet.innerText = "AUTO: OFF";
+                            btnAutoRebet.classList.remove('active');
+                            hasBalanceForAuto = false;
+                            break;
+                        }
+                    }
+                    // If we successfully placed bets and auto is still on, we can trigger the next roll
+                    autoCanContinue = (isAutoRebetActive && hasBalanceForAuto && totalBet > 0);
+                }
+                
+                updateUI();
+                
+                // Re-enable controls and hide overlay
+                btnRoll.disabled = false;
+                document.querySelectorAll('.control-btn').forEach(b => b.style.pointerEvents = 'auto');
+                resultOverlay.classList.remove('show');
+
+                // If Auto Rebet is still active, start the next roll after a 1 second delay
+                if (autoCanContinue) {
+                    setTimeout(() => {
+                        // Double check the user didn't turn it off during the 1 second pause
+                        if (isAutoRebetActive) {
+                            performRoll();
+                        }
+                    }, 1000); 
+                }
+
+            }, 3500); // Wait 3.5 seconds for confetti and celebration popup
+        }
+
+        function showResult(wonAmount, betAmount) {
+            resultOverlay.className = ''; // reset classes
+            if (wonAmount > 0) {
+                resultOverlay.innerHTML = `YOU WON!<br>R${wonAmount}`;
+                resultOverlay.classList.add('win-text');
+                triggerConfetti(true);
+            } else {
+                resultOverlay.innerHTML = `NO WIN<br>Lost R${betAmount}`;
+                resultOverlay.classList.add('lose-text');
+                triggerConfetti(false);
+            }
+            resultOverlay.classList.add('show');
+        }
+
+        function triggerConfetti(isWin) {
+            // Gold/Green for win, Grey/Red for loss
+            const colors = isWin ? ['#f2c94c', '#2ecc71', '#ffffff', '#f1c40f'] : ['#e74c3c', '#555555', '#333333'];
+            const amount = isWin ? 60 : 30; // Less particles for losing
+
+            for(let i = 0; i < amount; i++) {
+                let conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                
+                // Randomize size and shape slightly
+                conf.style.width = (Math.random() * 8 + 5) + 'px';
+                conf.style.height = (Math.random() * 8 + 5) + 'px';
+                if(Math.random() > 0.5) conf.style.borderRadius = '50%';
+                
+                conf.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+                conf.style.animationDelay = (Math.random() * 0.5) + 's';
+                
+                document.body.appendChild(conf);
+                
+                // Cleanup
+                setTimeout(() => conf.remove(), 4000);
+            }
+        }
+
+        // Initialize
+        initGrid();
+        updateUI();
+    </script>
+</body>
+</html>
